@@ -1,13 +1,15 @@
-import { api } from './client';
+import { api, emptyOnNotFound } from './client';
 import type { ProductSummaryDTO, ProductDetailsDTO, ProductCreateDTO, ProductUpdateDTO } from '../models';
 
 const BASE = '/products';
 
 export const productApi = {
-  findAll: () => api.get<ProductSummaryDTO[]>(BASE).then((r) => r.data),
+  findAll: (signal?: AbortSignal) => emptyOnNotFound(
+    api.get<ProductSummaryDTO[]>(BASE, { signal }).then((r) => r.data),
+  ) as Promise<ProductSummaryDTO[]>,
 
-  findById: (id: number) =>
-    api.get<ProductDetailsDTO>(`${BASE}/${id}`).then((r) => r.data),
+  findById: (id: number, signal?: AbortSignal) =>
+    api.get<ProductDetailsDTO>(`${BASE}/${id}`, { signal }).then((r) => r.data),
 
   create: (dto: ProductCreateDTO) =>
     api.post<ProductDetailsDTO>(BASE, dto).then((r) => r.data),

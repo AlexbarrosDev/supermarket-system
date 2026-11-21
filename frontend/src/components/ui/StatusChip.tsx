@@ -1,12 +1,13 @@
 import { Chip } from '@mui/material';
 import { STATUS_COLORS } from '../../utils/constants';
+import type { Status } from '../../utils/constants';
 
 interface StatusChipProps {
-  status: string;
+  status: Status;
   size?: 'small' | 'medium';
 }
 
-const STATUS_LABELS: Record<string, string> = {
+const STATUS_LABELS: Record<Status, string> = {
   ACTIVE: 'Ativo',
   INACTIVE: 'Inativo',
   BLOCKED: 'Bloqueado',
@@ -15,8 +16,8 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export function StatusChip({ status, size = 'small' }: StatusChipProps) {
-  const color = STATUS_COLORS[status] as 'success' | 'warning' | 'error' | 'info' | undefined;
-  const label = STATUS_LABELS[status] || status;
+  const color = STATUS_COLORS[status];
+  const label = STATUS_LABELS[status];
   return (
     <Chip
       label={label}

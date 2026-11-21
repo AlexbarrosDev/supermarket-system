@@ -1,153 +1,149 @@
-import { useEffect, useState } from 'react';
-import {
-  Box, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Alert,
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, IconButton,
-  Tooltip,
-} from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { categoryApi } from '../api/categories.api';
-import type { CategoryDetailsDTO, CategoryCreateDTO } from '../models';
-import { Loading } from '../components/ui/Loading';
-import { ConfirmDialog } from '../components/ui/ConfirmDialog';
-import { useForm } from 'react-hook-form';
+import EditIcon from '@mui/icons-material/Edit';
+import SearchIcon from '@mui/icons-material/Search';
 import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
+  InputAdornment, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
+  TextField, Tooltip, Typography,
+} from '@mui/material';
+import { useDeferredValue, useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { useNotification } from '../contexts/NotificationContext';
+import { categoryApi } from '../api/categories.api';
+import { ApiError, isRequestCanceled } from '../api/client';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { ErrorState } from '../components/ui/ErrorState';
+import { Loading } from '../components/ui/Loading';
+import { useNotification } from '../contexts/useNotification';
+import type { CategoryCreateDTO, CategoryDetailsDTO } from '../models';
 
-const schema = z.object({ name: z.string().min(1, 'Nome é obrigatório') });
+const schema = z.object({ name: z.string().trim().min(1, 'Nome é obrigatório.').max(255, 'Use no máximo 255 caracteres.') });
 
 export function CategoriesList() {
   const [categories, setCategories] = useState<CategoryDetailsDTO[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<CategoryDetailsDTO | null>(null);
-  const [error, setError] = useState('');
+  const [dialogError, setDialogError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<CategoryDetailsDTO | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const { notify } = useNotification();
+  const { register, handleSubmit, reset, setError, formState: { errors, isSubmitting } } = useForm<CategoryCreateDTO>({ resolver: zodResolver(schema) });
 
-  const {
-    register, handleSubmit, reset, formState: { errors },
-  } = useForm<CategoryCreateDTO>({ resolver: zodResolver(schema) as any });
-
-  const load = () =>
-    categoryApi.findAll()
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError('');
+    categoryApi.findAll(controller.signal)
       .then(setCategories)
-      .catch((err) => notify(err.message))
-      .finally(() => setLoading(false));
+      .catch((error: unknown) => {
+        if (!isRequestCanceled(error)) setLoadError(error instanceof Error ? error.message : 'Falha ao carregar categorias.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [reloadKey]);
 
-  useEffect(() => { load(); }, []);
+  const refresh = () => setReloadKey((key) => key + 1);
+  const displayedCategories = categories
+    .filter((category) => category.name.toLowerCase().includes(deferredSearch.trim().toLowerCase()) || String(category.id).includes(deferredSearch.trim()))
+    .toSorted((first, second) => first.name.localeCompare(second.name));
 
   const openCreate = () => {
     setEditing(null);
-    setError('');
+    setDialogError('');
     reset({ name: '' });
     setDialogOpen(true);
   };
 
-  const openEdit = (c: CategoryDetailsDTO) => {
-    setEditing(c);
-    setError('');
-    reset({ name: c.name });
+  const openEdit = (category: CategoryDetailsDTO) => {
+    setEditing(category);
+    setDialogError('');
+    reset({ name: category.name });
     setDialogOpen(true);
   };
 
-  const onSubmit = (data: CategoryCreateDTO) => {
-    setError('');
-    const request = editing
-      ? categoryApi.update(editing.id, data)
-      : categoryApi.create(data);
-    request
-      .then(() => { setDialogOpen(false); load(); })
-      .catch((err) => setError(err.message));
+  const onSubmit = async (data: CategoryCreateDTO) => {
+    setDialogError('');
+    const payload = { name: data.name.trim().toUpperCase() };
+    try {
+      if (editing) await categoryApi.update(editing.id, payload);
+      else await categoryApi.create(payload);
+      setDialogOpen(false);
+      notify(editing ? 'Categoria atualizada.' : 'Categoria criada.', 'success');
+      refresh();
+    } catch (error) {
+      if (error instanceof ApiError && error.fields.name) setError('name', { message: error.fields.name });
+      else setDialogError(error instanceof Error ? error.message : 'Não foi possível salvar a categoria.');
+    }
   };
 
-  const handleDelete = () => {
-    if (!deleteTarget) return;
-    categoryApi.remove(deleteTarget.id)
-      .then(() => { setDeleteTarget(null); load(); })
-      .catch((err) => notify(err.message));
+  const handleDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await categoryApi.remove(deleteTarget.id);
+      setDeleteTarget(null);
+      notify('Categoria excluída.', 'success');
+      refresh();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Não foi possível excluir a categoria.');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   if (loading) return <Loading />;
+  if (loadError) return <ErrorState message={loadError} onRetry={refresh} />;
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4" sx={{ fontWeight: 700 }}>Categorias</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>
-          Nova Categoria
-        </Button>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 3 }}>
+        <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>Categorias</Typography>
+        <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>Nova Categoria</Button>
       </Box>
-
+      <TextField label="Pesquisar por ID ou nome" value={search} onChange={(event) => setSearch(event.target.value)} fullWidth size="small"
+        sx={{ maxWidth: 420, mb: 2 }} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon /></InputAdornment> } }} />
       <TableContainer component={Paper} sx={{ borderRadius: 2, boxShadow: 3 }}>
         <Table>
-          <TableHead>
-            <TableRow sx={{ bgcolor: 'primary.main' }}>
-              <TableCell sx={{ color: 'primary.contrastText', fontWeight: 600 }}>ID</TableCell>
-              <TableCell sx={{ color: 'primary.contrastText', fontWeight: 600 }}>Nome</TableCell>
-              <TableCell align="right" sx={{ color: 'primary.contrastText', fontWeight: 600 }}>Ações</TableCell>
-            </TableRow>
-          </TableHead>
+          <TableHead><TableRow sx={{ bgcolor: 'primary.main' }}>
+            <TableCell sx={{ color: 'primary.contrastText', fontWeight: 600 }}>ID</TableCell>
+            <TableCell sx={{ color: 'primary.contrastText', fontWeight: 600 }}>Nome</TableCell>
+            <TableCell align="right" sx={{ color: 'primary.contrastText', fontWeight: 600 }}>Ações</TableCell>
+          </TableRow></TableHead>
           <TableBody>
-            {categories.map((c) => (
-              <TableRow key={c.id} hover sx={{ '&:hover': { bgcolor: 'action.hover', transition: 'background-color 0.2s' } }}>
-                <TableCell>{c.id}</TableCell>
-                <TableCell sx={{ fontWeight: 500 }}>{c.name}</TableCell>
+            {displayedCategories.map((category) => (
+              <TableRow key={category.id} hover>
+                <TableCell>{category.id}</TableCell>
+                <TableCell sx={{ fontWeight: 500 }}>{category.name}</TableCell>
                 <TableCell align="right">
-                  <Tooltip title="Editar">
-                    <IconButton onClick={() => openEdit(c)} color="primary"><EditIcon /></IconButton>
-                  </Tooltip>
-                  <Tooltip title="Excluir">
-                    <IconButton onClick={() => setDeleteTarget(c)} color="error"><DeleteIcon /></IconButton>
-                  </Tooltip>
+                  <Tooltip title="Editar"><IconButton aria-label={`Editar ${category.name}`} onClick={() => openEdit(category)} color="primary"><EditIcon /></IconButton></Tooltip>
+                  <Tooltip title="Excluir"><IconButton aria-label={`Excluir ${category.name}`} onClick={() => setDeleteTarget(category)} color="error"><DeleteIcon /></IconButton></Tooltip>
                 </TableCell>
               </TableRow>
             ))}
-            {categories.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={3} align="center" sx={{ py: 4, color: 'text.secondary' }}>
-                  Nenhuma categoria encontrada
-                </TableCell>
-              </TableRow>
-            )}
+            {displayedCategories.length === 0 && <TableRow><TableCell colSpan={3} align="center" sx={{ py: 5, color: 'text.secondary' }}>Nenhuma categoria encontrada</TableCell></TableRow>}
           </TableBody>
         </Table>
       </TableContainer>
-
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="xs">
-        <form onSubmit={handleSubmit(onSubmit)}>
+      <Dialog open={dialogOpen} onClose={isSubmitting ? undefined : () => setDialogOpen(false)} fullWidth maxWidth="xs">
+        <Box component="form" onSubmit={handleSubmit(onSubmit)}>
           <DialogTitle sx={{ fontWeight: 600 }}>{editing ? 'Editar Categoria' : 'Nova Categoria'}</DialogTitle>
           <DialogContent>
-            <TextField
-              autoComplete="off"
-              autoFocus
-              label="Nome"
-              fullWidth
-              margin="dense"
-              {...register('name', { setValueAs: (v: string) => v?.toUpperCase() })}
-              error={!!errors.name}
-              slotProps={{ htmlInput: { style: { textTransform: 'uppercase' } } }}
-              helperText={errors.name?.message}
-            />
-            {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+            <TextField autoComplete="off" autoFocus label="Nome" fullWidth margin="dense" {...register('name')}
+              error={!!errors.name} helperText={errors.name?.message} slotProps={{ htmlInput: { maxLength: 255, style: { textTransform: 'uppercase' } } }} />
+            {dialogError && <Alert severity="error" sx={{ mt: 2 }}>{dialogError}</Alert>}
           </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setDialogOpen(false)}>Cancelar</Button>
-            <Button type="submit" variant="contained">Salvar</Button>
-          </DialogActions>
-        </form>
+          <DialogActions><Button onClick={() => setDialogOpen(false)} disabled={isSubmitting}>Cancelar</Button><Button type="submit" variant="contained" disabled={isSubmitting}>{isSubmitting ? 'Salvando...' : 'Salvar'}</Button></DialogActions>
+        </Box>
       </Dialog>
-
-      <ConfirmDialog
-        open={!!deleteTarget}
-        title="Excluir Categoria"
-        message={`Tem certeza que deseja excluir a categoria "${deleteTarget?.name}"?`}
-        confirmLabel="Excluir"
-        onConfirm={handleDelete}
-        onCancel={() => setDeleteTarget(null)}
-      />
+      <ConfirmDialog open={!!deleteTarget} title="Excluir Categoria" message={`Tem certeza que deseja excluir a categoria "${deleteTarget?.name}"?`}
+        confirmLabel="Excluir" confirmColor="error" loading={deleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
     </Box>
   );
 }

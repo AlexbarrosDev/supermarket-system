@@ -1,13 +1,6 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createTheme, type Theme } from '@mui/material';
-
-interface ThemeConfig {
-  name: string;
-  mode: 'light' | 'dark';
-  primary: string;
-  secondary: string;
-  bg: string;
-}
+import { ThemeContext, type ThemeConfig } from './theme-context';
 
 const THEME_OPTIONS: ThemeConfig[] = [
   { name: 'Padrão', mode: 'light', primary: '#1976d2', secondary: '#9c27b0', bg: '#f5f5f5' },
@@ -54,21 +47,16 @@ function buildTheme(config: ThemeConfig): Theme {
   });
 }
 
-interface ThemeContextValue {
-  theme: Theme;
-  themeName: string;
-  themeOptions: ThemeConfig[];
-  setTheme: (name: string) => void;
-}
-
-const ThemeContext = createContext<ThemeContextValue | null>(null);
-
 const STORAGE_KEY = 'supermarket-theme';
 
 export function ThemeContextProvider({ children }: { children: ReactNode }) {
   const [themeName, setThemeName] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return THEME_OPTIONS.some((t) => t.name === saved) ? saved! : THEME_OPTIONS[0].name;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return THEME_OPTIONS.some((themeOption) => themeOption.name === saved) ? saved! : THEME_OPTIONS[0].name;
+    } catch {
+      return THEME_OPTIONS[0].name;
+    }
   });
 
   const theme = useMemo(() => {
@@ -76,8 +64,23 @@ export function ThemeContextProvider({ children }: { children: ReactNode }) {
     return buildTheme(config);
   }, [themeName]);
 
+  useEffect(() => {
+    const syncTheme = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY && THEME_OPTIONS.some((themeOption) => themeOption.name === event.newValue)) {
+        setThemeName(event.newValue!);
+      }
+    };
+    window.addEventListener('storage', syncTheme);
+    return () => window.removeEventListener('storage', syncTheme);
+  }, []);
+
   const setTheme = (name: string) => {
-    localStorage.setItem(STORAGE_KEY, name);
+    if (!THEME_OPTIONS.some((themeOption) => themeOption.name === name)) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, name);
+    } catch {
+      // The selected theme still applies when browser storage is unavailable.
+    }
     setThemeName(name);
   };
 
@@ -86,10 +89,4 @@ export function ThemeContextProvider({ children }: { children: ReactNode }) {
       {children}
     </ThemeContext.Provider>
   );
-}
-
-export function useThemeContext() {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) throw new Error('useThemeContext must be used within ThemeContextProvider');
-  return ctx;
 }

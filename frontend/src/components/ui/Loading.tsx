@@ -18,7 +18,11 @@ export function Loading({ message = 'Carregando...' }: LoadingProps) {
           '0%': { opacity: 0 },
           '100%': { opacity: 1 },
         },
+        '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
       }}
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
     >
       <CircularProgress size={48} thickness={4} />
       <Typography sx={{ mt: 2, fontWeight: 500 }} color="text.secondary">

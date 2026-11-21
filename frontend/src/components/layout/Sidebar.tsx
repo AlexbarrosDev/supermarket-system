@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Drawer, List, ListItemButton, ListItemIcon, ListItemText, Toolbar, Box, Typography,
-  Menu, MenuItem, ListItem, Divider,
+  Menu, MenuItem, ListItem, Divider, Tooltip,
 } from '@mui/material';
 import HomeIcon from '@mui/icons-material/Home';
 import CategoryIcon from '@mui/icons-material/Category';
@@ -12,7 +12,10 @@ import PeopleIcon from '@mui/icons-material/People';
 import PointOfSaleIcon from '@mui/icons-material/PointOfSale';
 import PaletteIcon from '@mui/icons-material/Palette';
 import StorefrontIcon from '@mui/icons-material/Storefront';
-import { useThemeContext } from '../../contexts/ThemeContext';
+import AccountCircleIcon from '@mui/icons-material/AccountCircle';
+import LogoutIcon from '@mui/icons-material/Logout';
+import { useThemeContext } from '../../contexts/useThemeContext';
+import { useAuth } from '../../contexts/useAuth';
 
 const DRAWER_WIDTH = 250;
 
@@ -25,20 +28,31 @@ const menuItems = [
   { label: 'Vendas', path: '/sales', icon: <PointOfSaleIcon /> },
 ];
 
-export function Sidebar() {
+interface SidebarProps {
+  mobileOpen: boolean;
+  onMobileClose: () => void;
+}
+
+export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { themeName, themeOptions, setTheme } = useThemeContext();
+  const { userLogin, logout } = useAuth();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
-  return (
-    <Drawer
-      variant="permanent"
-      sx={{
-        width: DRAWER_WIDTH,
-        '& .MuiDrawer-paper': { width: DRAWER_WIDTH, boxSizing: 'border-box', borderRight: '1px solid', borderColor: 'divider' },
-      }}
-    >
+  const goTo = (path: string) => {
+    navigate(path);
+    onMobileClose();
+  };
+
+  const handleLogout = () => {
+    logout();
+    onMobileClose();
+    navigate('/login', { replace: true });
+  };
+
+  const drawerContent = (
+    <>
       <Toolbar>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <StorefrontIcon color="primary" sx={{ fontSize: 32 }} />
@@ -48,7 +62,7 @@ export function Sidebar() {
         </Box>
       </Toolbar>
       <Divider />
-      <List sx={{ flex: 1, pt: 1 }}>
+      <List component="nav" aria-label="Navegação principal" sx={{ flex: 1, pt: 1 }}>
         {menuItems.map((item) => {
           const selected = location.pathname === item.path ||
             (item.path !== '/' && location.pathname.startsWith(item.path));
@@ -56,7 +70,7 @@ export function Sidebar() {
             <ListItemButton
               key={item.path}
               selected={selected}
-              onClick={() => navigate(item.path)}
+              onClick={() => goTo(item.path)}
               sx={{
                 mx: 1,
                 borderRadius: 2,
@@ -77,6 +91,16 @@ export function Sidebar() {
       </List>
       <Divider />
       <List>
+        <ListItem>
+          <ListItemIcon sx={{ minWidth: 40 }}><AccountCircleIcon /></ListItemIcon>
+          <Tooltip title={userLogin ?? ''} placement="right">
+            <ListItemText
+              primary={userLogin || 'Usuário'}
+              secondary="Sessão ativa"
+              slotProps={{ primary: { noWrap: true } }}
+            />
+          </Tooltip>
+        </ListItem>
         <ListItem disablePadding>
           <ListItemButton onClick={(e) => setAnchorEl(e.currentTarget)} sx={{ mx: 1, borderRadius: 2, my: 0.5 }}>
             <ListItemIcon sx={{ minWidth: 40 }}>
@@ -86,6 +110,12 @@ export function Sidebar() {
               primary={themeName}
               secondary="Tema"
             />
+          </ListItemButton>
+        </ListItem>
+        <ListItem disablePadding>
+          <ListItemButton onClick={handleLogout} sx={{ mx: 1, borderRadius: 2, my: 0.5 }}>
+            <ListItemIcon sx={{ minWidth: 40 }}><LogoutIcon /></ListItemIcon>
+            <ListItemText primary="Sair" />
           </ListItemButton>
         </ListItem>
       </List>
@@ -108,6 +138,38 @@ export function Sidebar() {
           </MenuItem>
         ))}
       </Menu>
-    </Drawer>
+    </>
+  );
+
+  return (
+    <Box component="aside" sx={{ width: { md: DRAWER_WIDTH }, flexShrink: { md: 0 } }}>
+      <Drawer
+        variant="temporary"
+        open={mobileOpen}
+        onClose={onMobileClose}
+        ModalProps={{ keepMounted: true }}
+        sx={{
+          display: { xs: 'block', md: 'none' },
+          '& .MuiDrawer-paper': { width: DRAWER_WIDTH, boxSizing: 'border-box' },
+        }}
+      >
+        {drawerContent}
+      </Drawer>
+      <Drawer
+        variant="permanent"
+        open
+        sx={{
+          display: { xs: 'none', md: 'block' },
+          '& .MuiDrawer-paper': {
+            width: DRAWER_WIDTH,
+            boxSizing: 'border-box',
+            borderRight: '1px solid',
+            borderColor: 'divider',
+          },
+        }}
+      >
+        {drawerContent}
+      </Drawer>
+    </Box>
   );
 }

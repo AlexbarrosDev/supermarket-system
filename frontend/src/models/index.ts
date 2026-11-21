@@ -1,3 +1,29 @@
+export interface AuthenticateDTO {
+  login: string;
+  password: string;
+}
+
+export interface TokenDTO {
+  token: string;
+}
+
+export interface JwtPayload {
+  sub: string;
+  exp: number;
+  iss?: string;
+}
+
+export interface StandardApiError {
+  timestamp?: string;
+  status?: number;
+  error?: string;
+  message?: string;
+}
+
+export interface ValidationApiError extends Omit<StandardApiError, 'message'> {
+  fields: Record<string, string>;
+}
+
 export interface GroupDetailsDTO {
   id: number;
   name: string;
@@ -67,9 +93,9 @@ export interface ClientDetailsDTO {
   name: string;
   cpf: string;
   status: ClientStatus;
-  phone: string;
+  phone: string | null;
   registrationDate: string;
-  address: AddressDetailsDTO;
+  address: AddressDetailsDTO | null;
 }
 
 export interface ClientCreateDTO {
@@ -94,11 +120,11 @@ export type ClientStatus = 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
 
 export interface AddressDetailsDTO {
   id: number;
-  street: string;
-  number: string;
-  city: string;
-  state: string;
-  zip: string;
+  street: string | null;
+  number: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
 }
 
 export interface AddressCreateDTO {
