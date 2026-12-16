@@ -24,9 +24,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class SecurityController {
 
     @Autowired
-    private UserService userService;
-
-    @Autowired
     private UserRepository userRepository;
 
     @Autowired
@@ -53,9 +50,9 @@ public class SecurityController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<Void> register(@Valid @RequestBody RegisterDTO registerDTO) {
+    public ResponseEntity<Void> register(@Valid   @RequestBody RegisterDTO registerDTO) {
 
-        if(userService.loadUserByUsername(registerDTO.login()) != null) {
+        if(userRepository.findByLogin(registerDTO.login()) != null) {
             return ResponseEntity.badRequest().build();
         }
 
