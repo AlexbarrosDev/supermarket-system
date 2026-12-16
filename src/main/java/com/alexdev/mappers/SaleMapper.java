@@ -22,9 +22,5 @@ public interface SaleMapper {
     @Mapping(target = "total", source = "total")
     SaleDetailsDTO saleEntityToSaleDetailsDTO(Sale saleEntity);
 
-    List<Sale> saleCreateDTOListToSaleEntityList(List<SaleCreateDTO> sales);
-
-    List<SaleDetailsDTO> saleEntityListToSaleDetailsDTOList(List<Sale> sales);
-
     List<SaleSummaryDTO> saleEntityListToSaleSummaryDTOList(List<Sale> sales);
 }

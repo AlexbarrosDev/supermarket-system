@@ -14,7 +14,5 @@ public interface CategoryMapper {
 
     CategoryDetailsDTO categoryEntityToCategoryDetailsDTO(Category category);
 
-    List<Category> categoryCreateDTOListToCategoryEntityList(List<CategoryCreateDTO> categories);
-
     List<CategoryDetailsDTO> categoryEntityListToCategoryDetailsDTOList(List<Category> categories);
 }

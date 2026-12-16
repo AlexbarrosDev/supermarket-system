@@ -6,6 +6,8 @@ import com.alexdev.dtos.response.client.ClientDetailsDTO;
 import com.alexdev.domain.client.Client;
 import com.alexdev.dtos.response.client.ClientSummaryDTO;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
 
 import java.util.List;
 
@@ -13,6 +15,16 @@ import java.util.List;
 public interface ClientMapper {
 
     Client clientCreateDTOToClientEntity(ClientCreateDTO clientCreateDTO);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "name", ignore = true)
+    @Mapping(target = "cpf", ignore = true)
+    @Mapping(target = "status", ignore = true)
+    @Mapping(target = "phone", ignore = true)
+    @Mapping(target = "registrationDate", ignore = true)
+    void updateClientFromDTO(
+            ClientUpdateDTO clientUpdateDTO,
+            @MappingTarget Client client);
 
     Client clientUpdateDTOToClientEntity(ClientUpdateDTO clientUpdateDTO);
 

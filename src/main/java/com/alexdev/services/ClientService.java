@@ -71,7 +71,7 @@ public class ClientService {
                 .findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Client not found"));
 
-        client = clientMapper.clientUpdateDTOToClientEntity(clientUpdateDTO);
+        clientMapper.updateClientFromDTO(clientUpdateDTO, client);
 
         return clientMapper
                 .clientEntityToClientDetailsDTO(client);

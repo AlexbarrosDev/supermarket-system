@@ -97,11 +97,7 @@ public class ProductService {
                 .orElseThrow(()
                 -> new ResourceNotFoundException("Product not found with id " + id));
 
-        product.setStatus(productUpdateDTO.status());
-        product.setName(productUpdateDTO.name());
-        product.setCurrentPrice(productUpdateDTO.currentPrice());
-        product.setCategory(getCategoryOrThrow(productUpdateDTO.categoryId()));
-        product.setGroup(getGroupOrThrow(productUpdateDTO.groupId()));
+        productMapper.updateProductFromDTO(productUpdateDTO, product);
 
         return productMapper.productEntityToProductDetailsDTO(product);
     }

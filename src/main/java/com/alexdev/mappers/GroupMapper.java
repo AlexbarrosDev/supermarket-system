@@ -14,7 +14,5 @@ public interface GroupMapper {
 
     GroupDetailsDTO groupEntityToGroupDetailsDTO(Group group);
 
-    List<Group> groupCreateDTOToGroupEntity(List<GroupCreateDTO> groups);
-
     List<GroupDetailsDTO> groupEntityListToGroupDetailsDTOList(List<Group> groups);
 }
