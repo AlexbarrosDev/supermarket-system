@@ -6,9 +6,6 @@ spring:
     restart:
       enabled: true # Reinicia automaticamente a aplicação ao detectar alterações no código
 
-  profiles:
-    active: false # Define qual profile está ativo; esse valor "false" é incomum e pode estar incorreto
-
   mvc:
     throw-exception-if-no-handler-found: true # Faz o Spring lançar exceção quando nenhuma rota/controller é encontrada
 
@@ -35,8 +32,18 @@ logging:
   level:
     root: WARN # Exibe apenas logs de nível WARN ou superior por padrão
     br.com.alexdev: DEBUG # Exibe logs DEBUG ou superiores para as classes desse pacote
+    org.springframework.security: TRACE # Exibe logs TRACE ou superiores para as classes do Spring Security
 
 api:
   security:
     token:
       secret: ${JWT_SECRET} # Obtém a chave secreta do JWT através da variável de ambiente JWT_SECRET
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+server:
+  port: 8081 # Define a porta do servidor a partir da variável de ambiente SERVER_PORT

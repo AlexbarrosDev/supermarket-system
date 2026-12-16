@@ -1,0 +1,8 @@
+.idea/
+.vscode/
+docs/
+frontend/
+target/
+.gitattributes
+.gitignore
+readme.md
